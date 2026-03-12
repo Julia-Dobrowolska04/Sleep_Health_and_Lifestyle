@@ -1,0 +1,326 @@
+---
+title: "Wpływ czynników zdrowotnych na jakość snu"
+author: "Dobrowolska Julia"
+editor: visual
+toc: true
+echo: false
+---
+
+# Wstęp
+
+Temat projektu dotyczy analizy wpływu czynników demograficznych i zdrowotnych na jakość snu. Projekt ma na celu odpowiedź na następujące pytania badawcze:
+
+1.  Czy zaburzenia snu znacząco wpływają na wskaźniki zdrowia, takie jak BMI czy ciśnienie krwi?
+2.  Jak poziom stresu wpływa na jakość snu?
+3.  Czy jakość snu rózni się między osobami różnej płci?
+4.  Jak wiek wpływa na jakość snu i czas snu?
+5.  Czy osoby z zaburzeniami snu różnią się poziomem stresu od osób bez zaburzeń?
+6.  Czy poziom aktywności fizycznej różni się w grupach z zaburzeniami snu?
+
+# Opis zbioru danych
+
+Zbiór danych zawiera 374 obserwacje i 13 kolumn. Został on stworzony w celu analizy, jak różne czynniki zdrowotne i demograficzne wpływają na jakość snu i styl życia uczestników.
+
+-   **Oto szczegółowy opis zbioru:**
+
+    -   **Czynniki demograficzne**:
+
+        -   Identyfikator (Personal ID)
+
+        -   Płeć (Gender)
+
+        -   Wiek (Age)
+
+        -   Zawód (Occupation)
+
+    -   **Czynniki zdrowotne**:
+
+        -   Kategoria BMI (BMI Category): Klasyfikacja masy ciała (np. niedowaga, prawidłowa, nadwaga)
+
+        -   Ciśnienie krwi (Blood Pressure): Skurczowe/rozkurczowe
+
+        -   Tętno (Heart Rate): Liczba uderzeń na minutę
+
+    -   **Styl życia i zdrowie psychiczne**:
+
+        -   Poziom stresu (Stress Level): Subiektywna ocena poziomu stresu na skali od 1 do 10
+
+        -   Aktywność fizyczna (Physical Activity Level): Liczba punktów związana z poziomem aktywności
+
+        -   Liczba kroków dziennie (Daily Steps)
+
+    -   **Wskaźniki snu**:
+
+        -   Długość snu (Sleep Duration): Liczba godzin snu
+
+        -   Jakość snu (Quality of Sleep): Ocena subiektywna na skali od 1 do 10
+
+        -   Zaburzenia snu (Sleep Disorder): Typ zaburzenia (np. brak, bezsenność, bezdech senny).
+
+-   Zbiór nie zawierał żadnych braków oraz żadne dane nie zostały usniętne.
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(ggcorrplot)
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(plotly)
+
+data <- read_csv("Sleep_health_and_lifestyle_dataset.csv")
+```
+
+# Analiza danych i wizualizacje
+
+## Tabela
+
+```{r}
+sample_data <- data %>% slice_head(n = 15)
+knitr::kable(sample_data, 
+             caption = "Przykładowe dane z analizowanego zbioru", 
+             align = "c",   # Wyśrodkowanie wartości w kolumnach
+             format = "html") # Automatyczne renderowanie jako tabela HTML
+```
+
+## Zaburzenia snu a wskaźniki zdrowia
+
+Zaburzenia snu, takie jak bezsenność czy obturacyjny bezdech senny, mogą mieć istotny wpływ na zdrowie fizyczne, szczególnie na wskaźniki takie jak:
+
+-   **BMI** : Niedostateczna ilość snu lub jego niska jakość mogą prowadzić do wzrostu masy ciała.
+
+-   **Ciśnienie krwi**: Zaburzenia snu mogą zakłócać regenerację organizmu, co prowadzi do podwyższonego ciśnienia krwi i innych problemów kardiologicznych.
+
+Celem analizy jest sprawdzenie, czy osoby z zaburzeniami snu wykazują znaczące różnice w tych wskaźnikach zdrowia w porównaniu do osób bez zaburzeń.
+
+```{r}
+data <- data %>%
+  mutate(`BMI Category Numeric` = case_when(
+    `BMI Category` == "Underweight" ~ 1,
+    `BMI Category` == "Normal" ~ 2,
+    `BMI Category` == "Overweight" ~ 3,
+    `BMI Category` == "Obese" ~ 4
+  ))
+
+ggplot(data, aes(x = `Sleep Disorder`, fill = `BMI Category`)) +
+  geom_bar(position = "dodge") +
+  labs(
+    title = "Rozkład kategorii BMI w zależności od zaburzeń snu",
+    x = "Zaburzenie snu",
+    y = "Liczba osób",
+    fill = "Kategoria BMI"
+  ) +
+  theme_minimal()
+```
+
+Na podstawie powyższego wykresu możemy stwierdzić, że:
+
+-   Osoby bez zaburzeń snu (None) najczęściej mają normalne BMI (Normal Weight), co wskazuje na ich lepszy stan zdrowia.
+
+-   Nadwaga (Overweight) dominuje wśród osób z zaburzeniami snu, zwłaszcza z bezsennością (Insomnia) i bezdechem sennym (Sleep Apnea).
+
+-   Bezdech senny częściej występuje u osób z wyraźnie wyższym BMI (nadwaga i otyłość), co sugeruje, że może to być istotny czynnik ryzyka.
+
+```{r}
+data <- data %>%
+  mutate(
+    Systolic = as.numeric(str_extract(`Blood Pressure`, "^[0-9]+")),
+    Diastolic = as.numeric(str_extract(`Blood Pressure`, "(?<=/)[0-9]+"))
+  )
+
+ggplot(data, aes(x = Systolic, fill = `Sleep Disorder`)) +
+  geom_histogram(binwidth = 5, alpha = 0.7, position = "dodge") +
+  labs(
+    title = "Rozkład ciśnienia skurczowego a zaburzenia snu",
+    x = "Skurczowe ciśnienie krwi",
+    y = "Liczba osób",
+    fill = "Zaburzenie snu"
+  ) +
+  theme_minimal()
+```
+
+Z tego wykresu dowiadujem się że:
+
+-   Osoby bez zaburzeń snu (None) mają zwykle ciśnienie skurczowe w przedziale normy (120–130 mmHg).
+
+-   Bezsenność (Insomnia) częściej występuje przy umiarkowanie podwyższonym ciśnieniu skurczowym (130 mmHg).
+
+-   Bezdech senny (Sleep Apnea) jest wyraźnie związany z wysokim ciśnieniem skurczowym (≥140 mmHg), co wskazuje na związek z nadciśnieniem tętniczym.
+
+## Poziom stresu a jakość snu
+
+Zbadamy, jak poziom stresu wpływa na jakość snu. Celem jest sprawdzenie, czy wyższy stres prowadzi do gorszego snu. Wprowadźmy podział na kategorie:
+
+-   Od 1 do 4 - Niska jakość snu
+
+-   Od 5 do 6 - Średnia jakość snu
+
+-   Od 7 do 9 - Wysoka jakość snu
+
+```{r}
+data <- data %>% 
+  mutate(Sleep.Quality.Category = case_when(
+    `Quality of Sleep` <= 4 ~ "Niska",
+    `Quality of Sleep` <= 6 ~ "Średnia",
+    TRUE ~ "Wysoka"
+  ))
+ggplot(data, aes(x = `Stress Level`, y = `Quality of Sleep`, color = Sleep.Quality.Category)) +
+  geom_point() +
+  labs(title = "Poziom stresu a jakość snu", x = "Poziom stresu", y = "Jakość snu") +
+  theme_light()
+
+```
+
+Zależność między poziomem stresu a jakością snu jest wyraźna. Wyższy poziom stresu obniża jakość snu, co potwierdzają dane, możemy zauważyć, że im wyższy poziom stresu tym jakość snu się pogarsza.
+
+## Płeć a długość snu
+
+Wykres przedstawia ocenę jakości snu w zależności od płci, bazując na danych zebranych w skali od 1 do 10, gdzie 1 oznacza najniższą, a 10 najwyższą jakość snu. Uczestnicy badania zostali podzieleni na dwie grupy – kobiety (Female) i mężczyźni (Male). Analiza miała na celu zidentyfikowanie różnic w subiektywnych ocenach jakości snu między tymi dwiema grupami.
+
+```{r}
+ggplot(data, aes(x = Gender, y = `Quality of Sleep`, fill = Gender)) +
+  geom_boxplot(outlier.color = "red", outlier.size = 2) +
+  labs(
+    title = "Jakość snu w zależności od płci",
+    x = "Płeć",
+    y = "Jakość snu (1-10)"
+  ) +
+  scale_fill_manual(values = c("skyblue", "lightpink")) +
+  theme_minimal()
+```
+
+Z analizy wynika, że kobiety oceniają jakość swojego snu wyżej niż mężczyźni, co widać po wyższej medianie jakości snu (około 8 u kobiet w porównaniu do 7 u mężczyzn). Minimalne i maksymalne oceny snu dla obu płci są zbliżone (od 4 do około 9–10).
+
+Ogólnie rzecz biorąc, kobiety deklarują nieco lepszą jakość snu niż mężczyźni, choć różnica nie jest drastyczna. Wnioski te mogą być pomocne w dalszych badaniach nad czynnikami wpływającymi na jakość snu u obu płci lecz sama płeć nie wpływa znacząco na jakość snu.
+
+## Wpływ wieku na jakość snu
+
+Na wykresie przedstawimy różnice między różnymi grupami wiekowymi a jakością ich snu oraz zobaczymy czy wiek znacząco wpływa na jakość snu.
+
+```{r, message=FALSE, warning=FALSE}
+plot <- plot_ly(
+  data,
+  x = ~Age,
+  y = ~`Quality of Sleep`,
+  type = 'scatter',
+  mode = 'markers', 
+  marker = list(size = 8, opacity = 0.6, color = 'blue'),
+  text = ~paste("Wiek:", Age, "<br>Jakość snu:", `Quality of Sleep`)
+)
+
+plot <- plot %>%
+  layout(
+    title = "Wpływ wieku na jakość snu ",
+    xaxis = list(title = "Wiek"),
+    yaxis = list(title = "Jakość snu")
+  )
+
+plot
+```
+
+Z wykresu wynika, że wraz z wiekiem jakość snu wzrasta, choć dane wskazują zmienność, co sugeruje, że na jakość snu mają wpływ również inne czynniki niezależne od wieku.
+
+## Wpływ zaburzeń snu na poziom stresu
+
+Aby odpowiedzieć na pytanie, czy osoby z zaburzeniami snu różnią się poziomem stresu od osób bez zaburzeń, stworzymy wykres porównujący poziom stresu między tymi dwoma grupami.
+
+```{r}
+ggplot(data, aes(x = `Sleep Disorder`, y = `Stress Level`, fill = `Sleep Disorder`)) +
+  geom_boxplot(alpha = 0.7) + 
+  labs(
+    title = "Poziom stresu u osób z i bez zaburzeń snu",
+    x = "Zaburzenia snu",
+    y = "Poziom stresu"
+  ) +
+  scale_fill_brewer(palette = "Set2") + 
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
+    axis.title = element_text(size = 12),
+    legend.position = "none"
+  )
+```
+
+Analiza wykazuje, że osoby z zaburzeniami snu mają wyraźnie wyższy poziom stresu w porównaniu do osób bez zaburzeń snu, co potwierdzają różnice w medianach i większy rozrzut danych w grupie osób z zaburzeniami, co sugeruje istotny związek między poziomem stresu a występowaniem problemów ze snem.
+
+## Jak aktywność fizyczna wpływa na zaburzenia snu
+
+Na przedstawionym wykresie zaprezentowano zależność między poziomem aktywności fizycznej a obecnością zaburzeń snu w dwóch grupach: osób z zaburzeniami snu ("Tak") oraz osób bez tych zaburzeń ("Nie"). Celem analizy jest porównanie poziomów aktywności fizycznej w tych dwóch grupach i określenie, czy istnieje zauważalna różnica.
+
+```{r}
+# Dodanie kolumny określającej, czy osoba ma zaburzenia snu
+data <- data %>% 
+  mutate(Sleep_Disorder = ifelse(`Quality of Sleep` <= 5, "Tak", "Nie"))
+
+# Tworzenie wykresu
+ggplot(data, aes(x = Sleep_Disorder, y = `Physical Activity Level`, fill = Sleep_Disorder)) +
+  geom_boxplot(outlier.color = "red", outlier.size = 2, alpha = 0.7) +
+  stat_summary(fun = "mean", geom = "point", shape = 20, color = "black", size = 3) +
+  labs(title = "Porównanie poziomu aktywności fizycznej w grupach z zaburzeniami snu",
+       x = "Zaburzenia snu",
+       y = "Poziom aktywności fizycznej",
+       fill = "Zaburzenia snu") +
+  theme_minimal() +
+  theme(plot.title = element_text(size = 14, face = "bold", hjust = 0.5))
+```
+
+-   Grupa bez zaburzeń snu ("Nie") charakteryzuje się większą zmiennością poziomu aktywności fizycznej. Środkowa wartość (mediana) w tej grupie jest znacznie wyższa w porównaniu do grupy z zaburzeniami snu.
+
+-   W grupie z zaburzeniami snu ("Tak") poziom aktywności fizycznej jest znacznie niższy, a wyniki są bardziej jednorodne.
+
+-   Można zauważyć wyraźny kontrast w poziomach aktywności fizycznej pomiędzy obiema grupami, co sugeruje wpływ zaburzeń snu na aktywność fizyczną.
+
+## Korelacje
+
+Za pomocą macierzy koleracji sprawdzimy jak różne zmienne np.(poziom aktywności fizycznej, poziom stresu, jakość snu, itp.) są ze sobą powiązane.
+
+```{r}
+numerical_data <- data %>%
+  select(`Physical Activity Level`, `Stress Level`, `Quality of Sleep`, Age)
+
+cor_matrix <- cor(numerical_data, use = "complete.obs")
+
+ggcorrplot(cor_matrix, 
+           method = "square",         
+           type = "full",             
+           lab = TRUE,                
+           lab_size = 3,              
+           colors = c("blue", "white", "red"), 
+           title = "Macierz korelacji zmiennych", 
+           legend.title = "Korelacja") +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 16, face = "bold", hjust = 0.5)
+  )
+```
+
+-   **Silne korelacje:**
+
+    -   **Stres a jakość snu**: Współczynnik korelacji wynosi **-0.9**, co wskazuje na bardzo silną ujemną korelację. Oznacza to, że wyższy poziom stresu wiąże się z niższą jakością snu.
+
+-   **Brak istotnych korelacji:**
+
+    -   **Stres a aktywność fizyczna**: Korelacja wynosi około **-0.03**, co oznacza, że poziom stresu nie ma istotnego związku z poziomem aktywności fizycznej.
+
+    -   **Aktywność fizyczna a jakość snu**: Korelacja wynosi około **0.19**, co sugeruje słabą dodatnią korelację (im wyższa aktywność fizyczna, tym lepsza jakość snu, ale efekt jest słaby).
+
+-   **Ciekawa zależność:**
+
+    -   **Wiek a jakość snu**: Korelacja wynosi około **-0.42**, co oznacza umiarkowaną ujemną korelację. Starsze osoby mogą mieć nieco gorszą jakość snu.
+
+    -   **Wiek a poziom stresu**: Korelacja wynosi około **-0.42**, co sugeruje, że starsze osoby mogą odczuwać nieco niższy poziom stresu.
+
+-   **Pozytywne korelacje:**
+
+    -   **Wiek a aktywność fizyczna**: Korelacja wynosi **0.18**, co wskazuje na bardzo słaby pozytywny związek (minimalny wpływ wieku na poziom aktywności fizycznej).
+
+## Wnioski
+
+Na podstawie analizy danych można wyciągnąć następujące wnioski:
+
+Zaburzenia snu mają istotny wpływ na wskaźniki zdrowotne, poziom stresu oraz aktywność fizyczną. Stres jest kluczowym czynnikiem obniżającym jakość snu. Płeć i aktywność fizyczna mają ograniczony wpływ na jakość snu, podczas gdy wiek i zaburzenia snu wykazują umiarkowane powiązania.
+
+Dane wskazują na potrzebę uwzględnienia czynników demograficznych i zdrowotnych w diagnozowaniu i leczeniu problemów ze snem.
+
+# Źródła
+
+1.  Zbiór danych: [Kaggle - Sleep Health and Lifestyle Dataset](https://www.kaggle.com)
